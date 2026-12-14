@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>학교 시간표</title>
+<meta name="theme-color" content="#2f5bd3">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="시간표">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style id="css">
+:root{
+  --bg:#f6f5f2;--card:#fff;--ink:#1d1d1f;--muted:#7a7a80;--line:#e6e4df;
+  --accent:#2f5bd3;--accent-soft:#e8eefc;--now:#ff7a45;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#141416;--card:#1e1e22;--ink:#f2f2f4;--muted:#9a9aa2;--line:#2c2c32;--accent:#7aa0ff;--accent-soft:#232c45;--now:#ff9466;}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+.wrap{max-width:860px;margin:0 auto;padding:16px 12px 40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+h1{font-size:clamp(18px,5.4vw,26px);margin:0 0 6px;font-weight:800;letter-spacing:-.02em;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;line-height:1.3}
+.sub{font-size:13px;color:var(--muted);white-space:nowrap}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg button{border:0;background:none;padding:7px 14px;border-radius:9px;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer}
+.seg button.on{background:var(--accent);color:#fff}
+.status{font-size:12px;color:var(--muted);text-align:right;min-height:16px;margin:-6px 0 8px}
+
+/* week grid */
+.grid{display:grid;grid-template-columns:44px repeat(5,1fr);gap:4px}
+.hd{text-align:center;font-size:13px;font-weight:700;color:var(--muted);padding:6px 0}
+.hd.today{color:var(--accent)}
+.pn{display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:15px;
+  background:var(--card);border:1px solid var(--line);border-radius:10px;cursor:pointer;min-height:64px}
+.pn small{font-size:9.5px;font-weight:500;color:var(--muted);margin-top:2px;line-height:1.15;text-align:center}
+.cell{background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:64px;padding:6px 4px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;
+  position:relative;overflow:hidden;transition:transform .08s}
+.cell:active{transform:scale(.97)}
+.cell.col-today{box-shadow:inset 0 0 0 1.5px var(--accent-soft)}
+.cell.now{box-shadow:inset 0 0 0 2.5px var(--now)}
+.cell .s{font-weight:700;font-size:14px;line-height:1.2;word-break:keep-all}
+.cell .r{font-size:11px;color:var(--muted);margin-top:3px;line-height:1.15;word-break:keep-all}
+.cell.empty .s{color:var(--line);font-weight:400;font-size:18px}
+.lunch{grid-column:1 / -1;text-align:center;font-size:11px;color:var(--muted);padding:2px 0;letter-spacing:.2em}
+
+/* day view */
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 0;font-weight:700;cursor:pointer;color:var(--muted)}
+.tabs button.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer}
+.item.now{border-color:var(--now);box-shadow:0 0 0 1.5px var(--now)}
+.item .num{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:800;flex:none}
+.item .mid{flex:1;min-width:0}
+.item .s{font-weight:700;font-size:16px}
+.item .r{font-size:13px;color:var(--muted);margin-top:2px}
+.item .t{font-size:12px;color:var(--muted);text-align:right;white-space:nowrap}
+.badge{display:inline-block;background:var(--now);color:#fff;font-size:10px;font-weight:700;border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:2px}
+.item.empty .s{color:var(--muted);font-weight:500}
+.weekend{text-align:center;color:var(--muted);font-size:13px;margin:-4px 0 10px}
+
+/* sheet */
+.dim{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.dim.show{display:flex}
+.sheet{background:var(--card);width:100%;max-width:480px;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));
+  animation:up .18s ease-out}
+@media(min-width:600px){.dim{align-items:center}.sheet{border-radius:18px}}
+@keyframes up{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
+.sheet h2{font-size:17px;margin:0 0 14px}
+.f{display:block;margin-bottom:12px}
+.f span{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;font-weight:600}
+.f input{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:11px 12px;font-size:16px;outline:none}
+.f input:focus{border-color:var(--accent)}
+.row2{display:flex;gap:10px}.row2 .f{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(30px,1fr));gap:9px;margin:0 0 14px;justify-items:center}
+.sw button{width:30px;height:30px;border-radius:50%;border:0;cursor:pointer;position:relative;padding:0;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.sw button.on::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2.5px solid var(--ink)}
+.sw .auto{background:conic-gradient(#2f5bd3,#1f8a4c,#9a7300,#c2561b,#b8325e,#7b3fb8,#2f5bd3);font-size:0}
+.swl{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);font-weight:600;margin-bottom:7px}
+.chip{border:0;border-radius:999px;padding:5px 10px;font-size:13px;font-weight:600;cursor:pointer}
+.btns{display:flex;gap:8px;margin-top:6px}
+.btns button{flex:1;border:0;border-radius:12px;padding:12px 0;font-weight:700;font-size:15px;cursor:pointer}
+.b-pri{background:var(--accent);color:#fff}
+.b-sec{background:var(--bg);color:var(--ink)}
+.b-del{background:transparent;color:#d64545;flex:0 0 auto!important;padding:12px 14px!important}
+.hint{font-size:12px;color:var(--muted);text-align:center;margin-top:14px;display:none}
+.hbtns{display:flex;gap:6px;align-items:center}
+.mode{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 12px;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
+.mode.pri{background:var(--accent);color:#fff;border-color:var(--accent)}
+.tt{display:flex;gap:6px;overflow-x:auto;margin:-4px 0 12px;padding-bottom:2px;scrollbar-width:none}
+.tt::-webkit-scrollbar{display:none}
+.tt:empty{display:none}
+.tt button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap}
+.tt button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tt button.add{border-style:dashed;color:var(--accent);border-color:var(--accent)}
+.editbar .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--now);margin-right:6px;vertical-align:1px}
+.opt{display:flex;gap:8px;margin-bottom:12px}
+.opt button{flex:1;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 0;font-weight:600;cursor:pointer;color:var(--muted)}
+.opt button.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.msg{font-size:14px;line-height:1.5;margin:0 0 14px;color:var(--muted)}
+.editbar{display:none;background:var(--accent-soft);color:var(--accent);border-radius:10px;padding:8px 12px;font-size:13px;font-weight:600;margin-bottom:10px;text-align:center}
+body.editing .editbar,body.editing .hint{display:block}
+body:not(.editing) .cell,body:not(.editing) .pn,body:not(.editing) .item,body:not(.editing) h1{cursor:default}
+body:not(.editing) .cell:active{transform:none}
+body:not(.editing) .cell.empty .s{visibility:hidden}
+body.editing .cell.empty{border-style:dashed;border-color:var(--muted)}
+body.editing .pn{border-style:dashed}
+body.editing h1{text-decoration:underline dashed var(--muted);text-underline-offset:4px}
+</style>
+</head>
+<body>
+<template id="tpl">
+<div class="wrap">
+  <h1 id="title" title="제목 바꾸기"></h1>
+  <header>
+    <div class="sub" id="today"></div>
+    <div class="hbtns">
+    <div class="seg">
+      <button data-view="week">주간</button>
+      <button data-view="day">하루</button>
+    </div>
+    <span id="modebox"></span>
+    </div>
+  </header>
+  <div class="tt" id="tt"></div>
+  <div class="editbar" id="editbar"></div>
+  <div class="status" id="status"></div>
+  <main id="main"></main>
+  <div class="hint">칸을 누르면 과목·장소를, 교시 번호를 누르면 시간을 바꿀 수 있어요.</div>
+</div>
+<div class="dim" id="dim"><div class="sheet" id="sheet"></div></div>
+</template>
+<div id="root"></div>
+
+<script type="application/json" id="data">{"title":"2026(2학기) 시간표","times":[["08:40","09:30"],["09:40","10:30"],["10:40","11:30"],["11:40","12:30"],["13:30","14:20"],["14:30","15:20"],["15:30","16:20"]],"cells":{"0-0":{"s":"통과","r":"1-4","c":16},"0-3":{"s":"통과","r":"1-2","c":21},"0-4":{"s":"역학과 에너지","r":"2-7","c":10},"0-6":{"s":"통과","r":"1-3","c":4},"1-2":{"s":"통과","r":"1-4","c":16},"1-3":{"s":"역학과 에너지","r":"2-7","c":12},"1-5":{"s":"통과","r":"1-2","c":21},"1-6":{"s":"통과","r":"1-1","c":23},"2-0":{"s":"통과","r":"1-3","c":4},"2-1":{"s":"통과","r":"1-1","c":23},"2-3":{"s":"통과","r":"1-4","c":16},"2-5":{"s":"동아리","r":"","c":6},"3-0":{"s":"역학과 에너지","r":"2-7","c":11},"3-2":{"s":"통과","r":"1-1","c":23},"3-4":{"s":"통과","r":"1-3","c":4},"3-6":{"s":"통과","r":"1-2","c":21},"4-0":{"s":"통과","r":"1-3","c":4},"4-2":{"s":"통과","r":"1-4","c":16},"4-6":{"s":"통과","r":"1-2","c":21},"4-5":{"s":"통과","r":"1-1","c":23}}}</script>
+
+<script id="app">
+(function(){
+var DAYS=["월","화","수","목","금"];
+var P=7;
+var DEFAULT_TIMES=[["08:40","09:30"],["09:40","10:30"],["10:40","11:30"],["11:40","12:30"],["13:30","14:20"],["14:30","15:20"],["15:30","16:20"]];
+var LS="timetable7-v1";
+
+function migrate(d){
+  if(d&&d.tables&&d.tables.length)return d;
+  d=d||{};
+  return {tables:[{id:"t1",title:d.title||"시간표",times:d.times||DEFAULT_TIMES.slice(),cells:d.cells||{}}]};
+}
+function clone(o){return JSON.parse(JSON.stringify(o))}
+
+var saved=migrate(JSON.parse(document.getElementById("data").textContent));
+var draft=null, editing=false, cur=0;
+var view="week", dayIdx=0, store=null, saving=false;
+
+document.getElementById("root").appendChild(document.getElementById("tpl").content.cloneNode(true));
+var $=function(id){return document.getElementById(id)};
+
+try{ var v=localStorage.getItem(LS+"-view"); if(v) view=v; }catch(e){}
+function restoreCur(){
+  var id=null;try{id=localStorage.getItem(LS+"-cur")}catch(e){}
+  cur=0;D().tables.forEach(function(t,i){if(t.id===id)cur=i});
+}
+function rememberCur(){try{localStorage.setItem(LS+"-cur",T().id)}catch(e){}}
+
+function D(){return editing?draft:saved}
+function T(){var ts=D().tables;if(cur>=ts.length)cur=ts.length-1;return ts[cur]}
+function dirty(){return editing&&JSON.stringify(draft)!==JSON.stringify(saved)}
+
+/* ---------- helpers ---------- */
+/* 화사한 색 32가지: 진한 색 16 + 파스텔 16 */
+var PALETTE=[
+  "#ff4d6d","#ff6b3d","#ff9f1c","#ffc300","#ffe14d","#b8e035","#4cd964","#1fcf9f",
+  "#18c9d6","#38b6ff","#3d7bff","#6c5ce7","#9b5de5","#d65db1","#ff5fa2","#ff8fab",
+  "#ffc2d1","#ffd6a5","#ffe8a3","#fdffb6","#d9f99d","#caffbf","#b5f5e0","#9bf6ff",
+  "#a0c4ff","#bdb2ff","#d4bbff","#ffc6ff","#ffb4a2","#f7d1cd","#e2ece9","#fde2e4"];
+function lum(hex){var n=parseInt(hex.slice(1),16),c=[n>>16&255,n>>8&255,n&255].map(function(v){v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*c[0]+.7152*c[1]+.0722*c[2]}
+function pal(i){var bg=PALETTE[i];return {bg:bg,fg:lum(bg)>.36?"#1d1d1f":"#ffffff"}}
+function autoIdx(name){var h=0;for(var i=0;i<name.length;i++)h=(h*31+name.charCodeAt(i))>>>0;return h%PALETTE.length}
+function colorOf(name){return pal(autoIdx(name||""))}
+function cellColor(c){
+  if(c.c!=null&&PALETTE[c.c])return pal(c.c);
+  return c.s?colorOf(c.s):null;
+}
+function filled(c){return c&&(c.s||c.r||c.c!=null)}
+function esc(s){return String(s||"").replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function cell(d,p){return T().cells[d+"-"+p]||null}
+function mins(t){var a=(t||"").split(":");return a.length<2?NaN:(+a[0])*60+(+a[1])}
+function todayIdx(){var g=new Date().getDay();return g>=1&&g<=5?g-1:-1}
+function nowPeriod(){
+  if(todayIdx()<0)return -1;
+  var n=new Date(),m=n.getHours()*60+n.getMinutes();
+  for(var p=0;p<P;p++){var t=T().times[p]||[];if(m>=mins(t[0])&&m<mins(t[1]))return p;}
+  return -1;
+}
+function subjects(){
+  var map={};
+  D().tables.forEach(function(t){Object.keys(t.cells).forEach(function(k){var c=t.cells[k];if(c&&c.s){map[c.s]=map[c.s]||c.r||"";}})});
+  return map;
+}
+
+/* ---------- render ---------- */
+function render(){
+  document.body.classList.toggle("editing",editing);
+  $("title").textContent=T().title||"시간표";
+  var n=new Date();
+  $("today").textContent=(n.getMonth()+1)+"월 "+n.getDate()+"일 ("+"일월화수목금토"[n.getDay()]+")";
+  document.querySelectorAll(".seg button").forEach(function(b){b.classList.toggle("on",b.dataset.view===view)});
+  $("modebox").innerHTML=editing
+    ?'<span class="hbtns"><button class="mode" id="b-quit">취소</button><button class="mode pri" id="b-save">💾 저장</button></span>'
+    :'<button class="mode" id="b-edit">✏️ 편집</button>';
+  var ts=D().tables,h="";
+  if(ts.length>1||editing){
+    ts.forEach(function(t,i){h+='<button data-tab="'+i+'" class="'+(i===cur?"on":"")+'">'+esc(t.title||"시간표")+'</button>'});
+    if(editing)h+='<button class="add" id="b-add">＋ 새 시간표</button>';
+  }
+  $("tt").innerHTML=h;
+  $("editbar").innerHTML=dirty()
+    ?'<span class="dot"></span>저장하지 않은 변경이 있어요. 다 고친 뒤 <b>저장</b>을 누르세요.'
+    :'편집 모드: 칸·교시 번호·제목을 눌러 바꾸세요';
+  view==="week"?renderWeek():renderDay();
+}
+function renderWeek(){
+  var td=todayIdx(),np=nowPeriod(),h='<div class="grid"><div></div>';
+  DAYS.forEach(function(d,i){h+='<div class="hd'+(i===td?" today":"")+'">'+d+'</div>'});
+  for(var p=0;p<P;p++){
+    if(p===4)h+='<div class="lunch">점심시간</div>';
+    var t=T().times[p]||["",""];
+    h+='<div class="pn" data-period="'+p+'">'+(p+1)+'<small>'+esc(t[0])+'<br>'+esc(t[1])+'</small></div>';
+    for(var d=0;d<5;d++){
+      var c=cell(d,p),cls="cell"+(d===td?" col-today":"")+(d===td&&p===np?" now":"");
+      if(filled(c)){
+        var col=cellColor(c)||{bg:"var(--card)",fg:"var(--ink)"};
+        h+='<div class="'+cls+'" data-d="'+d+'" data-p="'+p+'" style="background:'+col.bg+';border-color:transparent;color:'+col.fg+'">'+
+           '<div class="s">'+esc(c.s)+'</div>'+(c.r?'<div class="r" style="color:inherit;opacity:.8">'+esc(c.r)+'</div>':'')+'</div>';
+      }else h+='<div class="'+cls+' empty" data-d="'+d+'" data-p="'+p+'"><div class="s">+</div></div>';
+    }
+  }
+  $("main").innerHTML=h+'</div>';
+}
+function renderDay(){
+  var td=todayIdx(),np=nowPeriod(),h='<div class="tabs">';
+  DAYS.forEach(function(d,i){h+='<button data-day="'+i+'" class="'+(i===dayIdx?"on":"")+'">'+d+(i===td?" ·오늘":"")+'</button>'});
+  h+='</div>';
+  if(td<0)h+='<div class="weekend">오늘은 주말이에요. 다음 등교일 시간표를 보여드려요.</div>';
+  h+='<div class="list">';
+  for(var p=0;p<P;p++){
+    var c=cell(dayIdx,p),t=T().times[p]||["",""],isNow=(dayIdx===td&&p===np);
+    var col=(filled(c)&&cellColor(c))||{bg:"var(--bg)",fg:"var(--muted)"};
+    h+='<div class="item'+(isNow?" now":"")+(c&&c.s?"":" empty")+'" data-d="'+dayIdx+'" data-p="'+p+'"'+
+       (filled(c)&&cellColor(c)?' style="border-left:6px solid '+col.bg+'"':'')+'>'+
+       '<div class="num" style="background:'+col.bg+';color:'+col.fg+'">'+(p+1)+'</div>'+
+       '<div class="mid"><div class="s">'+(c&&c.s?esc(c.s):"비어 있음")+(isNow?'<span class="badge">지금</span>':'')+'</div>'+
+       (c&&c.r?'<div class="r">📍 '+esc(c.r)+'</div>':'')+'</div>'+
+       '<div class="t">'+esc(t[0])+'<br>'+esc(t[1])+'</div></div>';
+  }
+  $("main").innerHTML=h+'</div>';
+}
+
+/* ---------- sheets ---------- */
+function openSheet(html,onOpen){$("sheet").innerHTML=html;$("dim").classList.add("show");if(onOpen)onOpen();}
+function closeSheet(){$("dim").classList.remove("show")}
+$("dim").addEventListener("click",function(e){if(e.target===$("dim"))closeSheet()});
+function changed(){closeSheet();render();}
+
+function editCell(d,p){
+  var c=cell(d,p)||{s:"",r:""},subs=subjects(),names=Object.keys(subs),had=filled(cell(d,p));
+  var chips=names.map(function(n){var col=colorOf(n);return '<button type="button" class="chip" data-s="'+esc(n)+'" style="background:'+col.bg+';color:'+col.fg+'">'+esc(n)+'</button>'}).join("");
+  openSheet(
+    '<h2>'+DAYS[d]+'요일 '+(p+1)+'교시</h2>'+
+    '<form id="f">'+
+    '<label class="f"><span>과목명</span><input id="i-s" value="'+esc(c.s)+'" placeholder="예: 물리학Ⅰ" autocomplete="off"></label>'+
+    (chips?'<div class="chips">'+chips+'</div>':'')+
+    '<label class="f"><span>장소</span><input id="i-r" value="'+esc(c.r)+'" placeholder="예: 과학실1, 2-3 교실" autocomplete="off"></label>'+
+    '<div class="swl"><span>색상</span><span id="sw-note"></span></div>'+
+    '<div class="sw" id="sw"><button type="button" class="auto" data-c="auto" title="자동">자동</button>'+
+      PALETTE.map(function(bg,i){return '<button type="button" data-c="'+i+'" style="background:'+bg+'"></button>'}).join("")+'</div>'+
+    '<div class="btns">'+(had?'<button type="button" class="b-del" id="b-del">지우기</button>':'')+
+    '<button type="button" class="b-sec" id="b-cancel">닫기</button><button type="submit" class="b-pri">적용</button></div></form>',
+    function(){
+      var is=$("i-s"),ir=$("i-r"),pick=(c.c!=null&&PALETTE[c.c])?String(c.c):"auto";
+      function paintSw(){
+        document.querySelectorAll("#sw button").forEach(function(b){b.classList.toggle("on",b.dataset.c===pick)});
+        $("sw-note").textContent=pick==="auto"?"자동: 과목 이름에 따라 정해져요":"이 칸에만 적용";
+      }
+      document.querySelectorAll("#sw button").forEach(function(b){b.onclick=function(){pick=b.dataset.c;paintSw();}});
+      paintSw();
+      if(!c.s)is.focus();
+      document.querySelectorAll(".chip").forEach(function(ch){ch.onclick=function(){
+        is.value=ch.dataset.s; if(!ir.value) ir.value=subs[ch.dataset.s]||""; ir.focus();
+      }});
+      $("b-cancel").onclick=closeSheet;
+      if($("b-del"))$("b-del").onclick=function(){delete T().cells[d+"-"+p];changed();};
+      $("f").onsubmit=function(e){e.preventDefault();
+        var s=is.value.trim(),r=ir.value.trim(),n={s:s,r:r};
+        if(pick!=="auto")n.c=+pick;
+        if(s||r||n.c!=null)T().cells[d+"-"+p]=n;else delete T().cells[d+"-"+p];
+        changed();
+      };
+    });
+}
+function editTime(p){
+  var t=T().times[p]||["",""];
+  openSheet('<h2>'+(p+1)+'교시 시간</h2><form id="f"><div class="row2">'+
+    '<label class="f"><span>시작</span><input type="time" id="t0" value="'+esc(t[0])+'"></label>'+
+    '<label class="f"><span>끝</span><input type="time" id="t1" value="'+esc(t[1])+'"></label></div>'+
+    '<div class="btns"><button type="button" class="b-sec" id="b-cancel">닫기</button><button type="submit" class="b-pri">적용</button></div></form>',
+    function(){
+      $("b-cancel").onclick=closeSheet;
+      $("f").onsubmit=function(e){e.preventDefault();T().times[p]=[$("t0").value,$("t1").value];changed();};
+    });
+}
+function editTitle(){
+  var many=D().tables.length>1;
+  openSheet('<h2>시간표 이름</h2><form id="f"><label class="f"><span>제목</span><input id="i-t" value="'+esc(T().title)+'"></label>'+
+    '<div class="btns">'+(many?'<button type="button" class="b-del" id="b-del">삭제</button>':'')+
+    '<button type="button" class="b-sec" id="b-cancel">닫기</button><button type="submit" class="b-pri">적용</button></div></form>',
+    function(){
+      $("b-cancel").onclick=closeSheet;
+      if(many)$("b-del").onclick=function(){
+        var b=$("b-del");
+        if(b.dataset.sure){D().tables.splice(cur,1);cur=Math.max(0,cur-1);changed();}
+        else{b.dataset.sure="1";b.textContent="정말 삭제?";}
+      };
+      $("f").onsubmit=function(e){e.preventDefault();T().title=$("i-t").value.trim()||"시간표";changed();};
+    });
+}
+function addTable(){
+  var mode="blank";
+  openSheet('<h2>새 시간표</h2><form id="f"><label class="f"><span>이름</span><input id="i-t" placeholder="예: 2027(1학기) 시간표" autocomplete="off"></label>'+
+    '<div class="opt"><button type="button" data-m="blank" class="on">빈 시간표</button><button type="button" data-m="copy">‘'+esc(T().title)+'’ 복사</button></div>'+
+    '<div class="btns"><button type="button" class="b-sec" id="b-cancel">닫기</button><button type="submit" class="b-pri">만들기</button></div></form>',
+    function(){
+      $("i-t").focus();
+      document.querySelectorAll(".opt button").forEach(function(b){b.onclick=function(){
+        mode=b.dataset.m;document.querySelectorAll(".opt button").forEach(function(x){x.classList.toggle("on",x===b)});
+      }});
+      $("b-cancel").onclick=closeSheet;
+      $("f").onsubmit=function(e){e.preventDefault();
+        var src=T(),t={id:"t"+Date.now().toString(36),title:$("i-t").value.trim()||"새 시간표",
+          times:clone(src.times),cells:mode==="copy"?clone(src.cells):{}};
+        draft.tables.push(t);cur=draft.tables.length-1;changed();
+      };
+    });
+}
+
+/* ---------- edit mode ---------- */
+function startEdit(){draft=clone(saved);editing=true;render();}
+function quitEdit(){
+  if(!dirty()){editing=false;draft=null;restoreCur();render();return;}
+  openSheet('<h2>편집을 그만둘까요?</h2><p class="msg">저장하지 않은 변경이 있어요. 그만두면 이번에 바꾼 내용이 모두 사라져요.</p>'+
+    '<div class="btns"><button type="button" class="b-sec" id="b-keep">계속 편집</button><button type="button" class="b-pri" id="b-drop" style="background:#d64545">버리기</button></div>',
+    function(){
+      $("b-keep").onclick=closeSheet;
+      $("b-drop").onclick=function(){editing=false;draft=null;restoreCur();closeSheet();render();};
+    });
+}
+function saveAll(){
+  var wasDirty=dirty();
+  saved=draft;draft=null;editing=false;rememberCur();render();
+  if(!wasDirty){status("바뀐 내용이 없어요");return;}
+  if(store){
+    if(saving)return; saving=true; status("저장 중…");
+    store.publish(buildDoc(saved)).then(function(){saving=false;status("저장됨")},function(err){
+      saving=false;
+      var code=err&&(err.code||err.name||err.message)||"";
+      if(/not_granted|not_writer/.test(code)){status("보기 전용이에요. 바꾼 내용은 이 기기에만 저장돼요.");store=null;saveLocal();}
+      else if(/conflict/.test(code)){status("다른 곳에서 먼저 저장됐어요. 다시 편집해 주세요.");}
+      else{status("저장하지 못했어요. 이 기기에만 저장했어요.");saveLocal();}
+    });
+  }else saveLocal();
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click",function(e){
+  if(e.target.closest("#sheet"))return;
+  if(e.target.closest("#b-edit")){startEdit();return;}
+  if(e.target.closest("#b-quit")){quitEdit();return;}
+  if(e.target.closest("#b-save")){saveAll();return;}
+  if(e.target.closest("#b-add")){addTable();return;}
+  if(e.target.closest("#title")){if(editing)editTitle();return;}
+  var el=e.target.closest("[data-view],[data-day],[data-tab],[data-period],[data-d]");
+  if(!el)return;
+  if(el.dataset.view){view=el.dataset.view;try{localStorage.setItem(LS+"-view",view)}catch(_){}render();}
+  else if(el.dataset.day!=null){dayIdx=+el.dataset.day;render();}
+  else if(el.dataset.tab!=null){cur=+el.dataset.tab;if(!editing)rememberCur();render();}
+  else if(!editing)return;
+  else if(el.dataset.period!=null)editTime(+el.dataset.period);
+  else if(el.dataset.d!=null)editCell(+el.dataset.d,+el.dataset.p);
+});
+
+/* ---------- saving ---------- */
+function status(t){$("status").textContent=t||""}
+function buildDoc(doc){
+  var json=JSON.stringify(doc).replace(/</g,"\\u003c");
+  return '<!DOCTYPE html>\n<html lang="ko">\n<head>\n<meta charset="utf-8">\n'+
+    '<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>학교 시간표</title>\n'+
+    '<style id="css">'+$("css").textContent+'</style>\n</head>\n<body>\n'+
+    '<template id="tpl">'+$("tpl").innerHTML+'</template>\n<div id="root"></div>\n\n'+
+    '<script type="application/json" id="data">'+json+'<\/script>\n\n'+
+    '<script id="app">'+$("app").textContent+'<\/script>\n</body>\n</html>\n';
+}
+function saveLocal(){
+  try{localStorage.setItem(LS,JSON.stringify(saved));status("이 기기에 저장됨");}
+  catch(e){status("저장 공간을 쓸 수 없어 새로고침하면 사라져요.");}
+}
+function loadLocal(){
+  try{var s=localStorage.getItem(LS);if(s){saved=migrate(JSON.parse(s));if(!editing){restoreCur();render();}}}catch(e){}
+}
+
+/* ---------- init ---------- */
+var td=todayIdx(); dayIdx=td<0?0:td;
+restoreCur();
+render();
+setInterval(function(){if(!$("dim").classList.contains("show"))render()},60000);
+if(window.claude&&claude.use){
+  claude.use("artifact").then(function(a){if(a)store=a;else loadLocal();});
+}else loadLocal();
+})();
+</script>
+<script>if("serviceWorker" in navigator)window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});</script>
+</body>
+</html>
